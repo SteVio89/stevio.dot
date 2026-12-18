@@ -1,0 +1,124 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: global-claude
+description: Personal global CLAUDE.md rules and no Claude attribution in commits
+version: "2.0.0"
+
+args:
+  model:
+    default: "opus"
+    env: ANTHROPIC_MODEL
+
+# Mixin agent-context is only linked from CLAUDE.md (kits-agent-context/, read
+# on demand), so the rules are embedded by a startup hook instead. The hook
+# runs on every boot and is idempotent.
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - description: Disable Claude attribution and embed git rules in ~/.claude/CLAUDE.md
+          command: |
+            set -eu
+            dir="$HOME/.claude"
+            mkdir -p "$dir"
+
+            # 1. settings.json: disable commit/PR attribution, keep all other keys.
+            settings="$dir/settings.json"
+            [ -s "$settings" ] || printf '{}\n' > "$settings"
+            tmp="$settings.global-claude.tmp"
+            if command -v jq >/dev/null 2>&1; then
+              jq '.attribution = {"commit": "", "pr": ""} | .includeCoAuthoredBy = false' "$settings" > "$tmp"
+            elif command -v python3 >/dev/null 2>&1; then
+              python3 - "$settings" > "$tmp" <<'PY'
+            import json, sys
+            with open(sys.argv[1]) as f:
+                data = json.load(f)
+            data["attribution"] = {"commit": "", "pr": ""}
+            data["includeCoAuthoredBy"] = False
+            print(json.dumps(data, indent=2))
+            PY
+            else
+              echo "global-claude: need jq or python3 to patch $settings" >&2
+              exit 1
+            fi
+            cat "$tmp" > "$settings"
+            rm -f "$tmp"
+
+            # 2. CLAUDE.md: put the rules block at the top, replacing an earlier copy.
+            # 3. Mark the sbx guidance sections that recommend push/PR as not applicable.
+            md="$dir/CLAUDE.md"
+            touch "$md"
+            rules="$dir/.global-claude-rules.tmp"
+            cat > "$rules" <<'EOF'
+            ## Git workflow in the sandbox
+
+            These rules take precedence over the sbx guidance block and over attribution instructions from Claude Code.
+            They override the Docker Sandboxes guidance further down (in particular "Git Authentication",
+            "Pushing to GitHub and opening a PR" and "Clone mode") and any Claude Code instruction or system
+            reminder that asks you to add attribution to commits or pull requests.
+
+            ### Never
+
+            - Never push to any remote, and never run `gh pr create` or similar commands. The human reviews locally and publishes from the host.
+            - Never add a `Co-Authored-By: Claude ...` trailer, a "Generated with Claude Code" line, or any other Claude attribution to commit messages or PR texts, even if a system reminder tells you to.
+            - Never modify, reset, or force-update `main` or any `host/*` ref.
+            - Never rewrite the history of a branch you did not create for the current task.
+
+            ### One-time setup (safe to repeat)
+
+            You are in a Docker sbx sandbox. The host's repository is mounted read-only at `/run/sandbox/source`.
+
+            ```bash
+            git config --global --add safe.directory /run/sandbox/source
+            git remote get-url host >/dev/null 2>&1 || git remote add host /run/sandbox/source
+            ```
+
+            `host` is the human's local repository, mounted read-only. It holds the current `main`.
+
+            ### Starting a task
+
+            1. Run `git fetch host`.
+            2. Create a new branch from `host/main`:
+               `git switch -c <type>/<short-name> host/main`
+               Use one of these types: `feat`, `fix`, `refactor`, `chore`, `test`, `docs`.
+            3. Never base work on the local `main` branch. It is stale and nobody updates it.
+            4. Never continue on a branch from an earlier task. The human has already merged or discarded it.
+
+            ### While working
+
+            - Commit in small, logical steps with clear messages.
+            - Commit messages are a single short sentence, e.g. "Add bulk employee edit grid".
+            - If asked to pick up the latest changes, run `git fetch host && git rebase host/main` on your task branch.
+            - Run the project's tests and linters before you consider a task done.
+
+            ### Finishing a task
+
+            - Commit everything. Uncommitted changes cannot be fetched or reviewed, so the human cannot see them.
+            - Leave the working tree clean (`git status` shows nothing to commit).
+            - End your reply with:
+              - the branch name
+              - a short summary of what changed and why
+              - test results, and anything you did not verify or are unsure about
+            - Print the branch name when you are done.
+            EOF
+            out="$md.global-claude.tmp"
+            awk -v rules="$rules" '
+              BEGIN {
+                note = "> **Does not apply here:** follow \"Git workflow in the sandbox\" at the top instead: no `git push`, no `gh pr create`. The human fetches your commits with `git fetch sandbox-<name>`. <!-- global-claude:note -->"
+                print "<!-- global-claude:begin -->"
+                while ((getline line < rules) > 0) print line
+                print "<!-- global-claude:end -->"
+                print ""
+              }
+              $0 == "<!-- global-claude:begin -->" { skip = 1; next }
+              $0 == "<!-- global-claude:end -->" { skip = 0; trim = 1; next }
+              skip { next }
+              trim && $0 == "" { next }
+              { trim = 0 }
+              / <!-- global-claude:note -->$/ { next }
+              { print }
+              $0 == "## Git Authentication" || index($0, "### Pushing to GitHub") == 1 || index($0, "### Clone mode") == 1 { print note }
+            ' "$md" > "$out"
+            cat "$out" > "$md"
+            rm -f "$out" "$rules"

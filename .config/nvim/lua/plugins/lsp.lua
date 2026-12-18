@@ -25,13 +25,6 @@ vim.lsp.config("golangci_lint_ls", {
 	},
 })
 
-vim.lsp.config("kotlin_lsp", {
-	cmd = { "kotlin-lsp", "--stdio" },
-	single_file_support = false,
-	filetypes = { "kotlin" },
-	root_markers = { "build.gradle", "build.gradle.kts", "pom.xml", "module.yaml", "project.yaml" },
-})
-
 vim.lsp.config["tinymist"] = {
 	cmd = { "tinymist" },
 	filetypes = { "typst" },
@@ -44,7 +37,6 @@ vim.lsp.enable("bashls")
 vim.lsp.enable("zls")
 vim.lsp.enable("clangd")
 vim.lsp.enable("rust_analyzer")
-vim.lsp.enable("kotlin_lsp")
 vim.lsp.enable("nixd")
 vim.lsp.enable("vtsls")
 vim.lsp.enable("postgres_lsp")

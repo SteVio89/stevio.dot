@@ -6,9 +6,8 @@ require("nvim-tree").setup({
 	-- Leave directory buffers to the fzf explorer autocmd in plugins/fzf.lua.
 	hijack_netrw = false,
 	hijack_unnamed_buffer_when_opening = false,
-	-- setup_auto_root() rewrites cwd on every BufEnter, so tracking it would re-root the
-	-- tree mid-navigation. Re-root deliberately with '~' inside the tree instead.
-	sync_root_with_cwd = false,
+	-- cwd only changes deliberately (:cd, sessions, <leader>oo), so the tree can follow it.
+	sync_root_with_cwd = true,
 	update_focused_file = { enable = true, update_root = false },
 	view = {
 		side = "left",

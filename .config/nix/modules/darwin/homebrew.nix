@@ -35,10 +35,6 @@
         name = "nikitabobko/tap";
         trusted = true;
       }
-      {
-        name = "raine/aven";
-        trusted = true;
-      }
     ];
 
     brews = [
@@ -46,6 +42,7 @@
       "automake"
       "cdrtools"
       "dfu-util"
+      "fancy-cat"
       "gnupg"
       "leaf-markdown-viewer"
       "ios-deploy"
@@ -67,12 +64,14 @@
       "ykman"
       "ykpers"
       "jetbrains/utils/kotlin-lsp"
-      "raine/aven/aven"
     ];
 
     casks = [
       "aerospace"
       "android-platform-tools"
+      # Not from nixpkgs: on darwin its deps (jolt-physics, opentimelineio) break
+      # often and Hydra then has no cached build, forcing hour-long local compiles.
+      "blender"
       "discord"
       "gimp"
       "gstreamer-runtime"
@@ -89,14 +88,34 @@
 
   # `sbx run|create` default to --clone unless it was passed explicitly.
   # `sbx run claude` also passes my kit right after `claude` (unless --kit was given).
+  # Both are creation-only flags (sbx rejects --kit on re-attach), so `sbx run` on a
+  # sandbox that already exists passes through untouched. Its name is --name, else
+  # sbx's default `claude-<workdir>` (a PATH right after `claude`, else $PWD).
   programs.zsh.interactiveShellInit = ''
     sbx() {
+      if [[ $1 == run ]]; then
+        local name n=''${argv[(i)--name]} e=''${argv[(I)--name=*]}
+        if (( n < $# )); then
+          name=''${argv[n+1]}
+        elif (( e )); then
+          name=''${argv[e]#--name=}
+        else
+          local a=''${argv[(i)claude]} dir=$PWD
+          [[ $a -lt $# && ''${argv[a+1]} != -* ]] && dir=''${argv[a+1]}
+          name=claude-''${dir:A:t}
+        fi
+        local -a existing=(''${(f)"$(command sbx ls -q 2>/dev/null)"})
+        if (( ''${existing[(Ie)$name]} )); then
+          command sbx "$@"
+          return
+        fi
+      fi
       case "$1" in
         run|create) case " $* " in *" --clone"*) ;; *) local c=$1; shift; set -- "$c" --clone "$@" ;; esac ;;
       esac
       local i=''${argv[(i)claude]}
-      if [[ $1 == run && $i -le $# && " $* " != *" --kit"* ]]; then
-        set -- "''${(@)argv[1,i]}" --kit ~/.config/sbx-kits/global-claude/ "''${(@)argv[i+1,-1]}"
+      if [[ $1 == run && $i -le $# && " $* " != *" --kit "* && " $* " != *" --kit="* ]]; then
+        set -- "''${(@)argv[1,i]}" --kit ~/.config/sbx-kits/global-claude-v3/ "''${(@)argv[i+1,-1]}"
       fi
       command sbx "$@"
     }

@@ -1,6 +1,6 @@
 { pkgs, lib, ... }:
 
-# macOS-only PATH/brew/gcloud/launchctl wiring lives in apps/zsh-darwin.nix,
+# macOS-only PATH/brew/launchctl wiring lives in apps/zsh-darwin.nix,
 # imported by home/stefan/darwin.nix and merged in via mkOrder.
 {
   programs.zsh = {
@@ -127,7 +127,29 @@
           # Nix reads a flake from git, not from disk: untracked files are invisible to
           # `nix develop`, so a fresh repo would fail on its own flake.nix.
           git add -N "''${seeded[@]}" 2>/dev/null
+          _dev_pin || return
           direnv allow
+        }
+
+        # Lock the project's nixpkgs input to the system's rev (written by home-manager).
+        # Stays portable: the lock holds a github: rev, not a local store path.
+        # flake.lock must be tracked, else nix ignores it and silently re-locks.
+        _dev_pin() {
+          local rev_file="$XDG_CONFIG_HOME/dev-helpers/nixpkgs-rev" rev
+          [[ -r "$rev_file" ]] || { echo "dev: $rev_file missing — rebuild the system first" >&2; return 1 }
+          rev=$(<"$rev_file")
+          nix flake lock --override-input nixpkgs "github:NixOS/nixpkgs/$rev" || return
+          git add -N flake.lock 2>/dev/null
+          return 0
+        }
+
+        _dev_sync() {
+          if [[ ! -f flake.nix ]]; then
+            echo "no flake.nix here" >&2
+            return 1
+          fi
+          _dev_pin || return
+          direnv reload
         }
 
         # Inject package attrs (one per arg) at the `# devhelper:packages` marker.
@@ -183,6 +205,7 @@
                       lang: go, rust, rustlings, zig, jdk<NN> (e.g. jdk17, jdk25)
   %F{cyan}add%f <pkg>...        add packages to flake.nix
   %F{cyan}rm%f <pkg>...         remove packages from flake.nix
+  %F{cyan}sync%f                re-pin nixpkgs to the system rev (shares its toolchain)
 '
         }
 
@@ -191,6 +214,7 @@
             init) shift; _dev_init "$@" ;;
             add)  shift; _dev_add "$@" ;;
             rm)   shift; _dev_rm "$@" ;;
+            sync) _dev_sync ;;
             "")   _dev_usage ;;
             *)    echo "dev: unknown command '$1'" >&2; _dev_usage >&2; return 2 ;;
           esac

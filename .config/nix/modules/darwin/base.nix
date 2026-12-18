@@ -2,14 +2,15 @@
   nix.enable = true;
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   nix.settings.trusted-users = [ "stefan" ];
+  # Daily, no rollbacks kept: -d drops every non-current generation.
   nix.gc = {
     automatic = true;
-    interval = { Weekday = 1; Hour = 14; Minute = 0; };
-    options = "--delete-older-than 7d";
+    interval = { Hour = 14; Minute = 0; };
+    options = "-d";
   };
   nix.optimise = {
     automatic = true;
-    interval = { Weekday = 1; Hour = 14; Minute = 30; };
+    interval = { Hour = 14; Minute = 30; };
   };
   system.activationScripts.preActivation.text = ''
     if [ -e /run/current-system ] && [ "$(readlink -f /run/current-system)" != "$(readlink -f "$systemConfig")" ]; then

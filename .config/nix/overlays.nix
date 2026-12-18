@@ -12,6 +12,19 @@
       }
     )
 
+    # atuin is often missing from the binary cache on aarch64-darwin, so it gets
+    # built locally on every nixpkgs bump. Skipping its test suite at least
+    # shortens that build. Note: the override changes the store path, so this
+    # package will never come from the cache, even when Hydra has the upstream one.
+    (
+      final: prev:
+      lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin {
+        atuin = prev.atuin.overrideAttrs (_: {
+          doCheck = false;
+        });
+      }
+    )
+
     # Workaround: tmux 3.7c's configure aborts on darwin unless given an
     # explicit jemalloc flag and nixpkgs passes neither. Disabled, against
     # upstream's advice, because nixpkgs' jemalloc is symbol-prefixed and so

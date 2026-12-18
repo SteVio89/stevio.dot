@@ -60,6 +60,8 @@ vim.keymap.set("n", "<leader>e", function()
 	if buffer_name == "" or vim.fn.filereadable(buffer_name) == 0 then
 		MiniFiles.open(vim.uv.cwd())
 	else
-		MiniFiles.open(buffer_name)
+		-- Focus the current file, but keep the branch anchored at cwd.
+		MiniFiles.open(buffer_name, false)
+		MiniFiles.reveal_cwd()
 	end
 end, { desc = "Open file explorer" })

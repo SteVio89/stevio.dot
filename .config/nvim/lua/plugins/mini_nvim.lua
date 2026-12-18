@@ -4,19 +4,6 @@ vim.pack.add({
 
 require("mini.icons").setup()
 require("mini.icons").mock_nvim_web_devicons()
-require("mini.misc").setup_auto_root({
-	"Cargo.toml",
-	"go.mod",
-	"build.zig",
-	"module.yaml",
-	"project.yaml",
-	"build.gradle.kts",
-	"build.gradle",
-	"pom.xml",
-	"flake.nix",
-	".git",
-	"Makefile",
-})
 require("mini.trailspace").setup()
 require("mini.cursorword").setup()
 require("mini.indentscope").setup()

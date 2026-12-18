@@ -35,6 +35,7 @@
     eza
     delta
     git-filter-repo
+    git-lfs
     gitleaks
     kubie
     repgrep
@@ -75,7 +76,12 @@
     wget
     yq-go
 
-    inputs.tuicr.packages.${pkgs.stdenv.hostPlatform.system}.default
+    # nixpkgs' cargoSetupHook now exports AWS_LC_SYS_USE_SYSTEM=1 (26.11 release
+    # notes), and tuicr's flake doesn't put aws-lc in buildInputs, so aws-lc-sys
+    # panics. Provide it here; drop once upstream adds it.
+    (inputs.tuicr.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+      buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.aws-lc ];
+    }))
   ];
 
   # Static templates consumed by the `dev` shell helper (apps/zsh.nix).
@@ -89,6 +95,10 @@
   xdg.configFile."dev-helpers/rust".source = ./templates/dev-helpers/rust;
   xdg.configFile."dev-helpers/rustlings".source = ./templates/dev-helpers/rustlings;
   xdg.configFile."dev-helpers/zig".source = ./templates/dev-helpers/zig;
+  # nixpkgs rev of this system. `dev init` / `dev sync` lock project shells to it,
+  # so every devshell shares one stdenv + toolchain closure with the system
+  # instead of each project pinning its own nixpkgs snapshot.
+  xdg.configFile."dev-helpers/nixpkgs-rev".text = inputs.nixpkgs.rev;
 
   programs.direnv = {
     enable = true;

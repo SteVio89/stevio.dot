@@ -1,7 +1,7 @@
 { lib, ... }:
 
 # macOS-only zsh wiring, split out of apps/zsh.nix: every PATH manipulation,
-# Homebrew shellenv, gcloud/ghcup/pnpm/cargo sourcing, and the launchctl-derived
+# Homebrew shellenv, ghcup/pnpm/cargo sourcing, and the launchctl-derived
 # SSH_AUTH_SOCK rely on macOS paths or commands. Imported only by home/stefan/darwin.nix.
 # Merged into programs.zsh.initContent via mkOrder (same order values as before).
 {
@@ -37,16 +37,6 @@
     (lib.mkOrder 1200 ''
       export PATH="$PATH:/Users/stefan/.local/bin/"
       export PATH="$PATH:/Users/stefan/go/bin/"
-    '')
-
-    # Google Cloud SDK
-    (lib.mkOrder 1300 ''
-      if [ -f '/Users/stefan/Applications/google-cloud-sdk/path.zsh.inc' ]; then
-        . '/Users/stefan/Applications/google-cloud-sdk/path.zsh.inc'
-      fi
-      if [ -f '/Users/stefan/Applications/google-cloud-sdk/completion.zsh.inc' ]; then
-        . '/Users/stefan/Applications/google-cloud-sdk/completion.zsh.inc'
-      fi
     '')
 
     # ghcup
