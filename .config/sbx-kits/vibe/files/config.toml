@@ -1,0 +1,11 @@
+# Sandbox defaults for Mistral Vibe (copied to ~/.vibe/config.toml).
+
+# Like sbx's claude (--dangerously-skip-permissions): the sandbox is the boundary.
+default_agent = "auto-approve"
+
+# No "Co-Authored-By" trailer on commits.
+include_commit_signature = false
+
+# The kit upgrades vibe on sandbox creation; telemetry hosts aren't allowed anyway.
+enable_update_checks = false
+enable_telemetry = false

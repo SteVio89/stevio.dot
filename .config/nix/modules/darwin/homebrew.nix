@@ -88,26 +88,39 @@
 
   # `sbx run|create` default to --clone unless it was passed explicitly.
   # `sbx run claude` also passes my kit right after `claude` (unless --kit was given).
+  # `sbx run vibe` (Mistral Vibe, no built-in sbx agent) swaps `vibe` for my vibe
+  # workload kit and pins --name vibe-<workdir>, so the re-attach check finds it.
   # Both are creation-only flags (sbx rejects --kit on re-attach), so `sbx run` on a
   # sandbox that already exists passes through untouched. Its name is --name, else
-  # sbx's default `claude-<workdir>` (a PATH right after `claude`, else $PWD).
+  # `<agent>-<workdir>` (a PATH right after the agent, else $PWD).
   programs.zsh.interactiveShellInit = ''
     sbx() {
       if [[ $1 == run ]]; then
+        local a=''${argv[(i)claude]} v=''${argv[(i)vibe]} agent=claude
+        (( v < a )) && { agent=vibe; a=$v }
         local name n=''${argv[(i)--name]} e=''${argv[(I)--name=*]}
         if (( n < $# )); then
           name=''${argv[n+1]}
         elif (( e )); then
           name=''${argv[e]#--name=}
         else
-          local a=''${argv[(i)claude]} dir=$PWD
+          local dir=$PWD
           [[ $a -lt $# && ''${argv[a+1]} != -* ]] && dir=''${argv[a+1]}
-          name=claude-''${dir:A:t}
+          name=$agent-''${dir:A:t}
         fi
         local -a existing=(''${(f)"$(command sbx ls -q 2>/dev/null)"})
         if (( ''${existing[(Ie)$name]} )); then
-          command sbx "$@"
+          # A bare `vibe` would be read as a sandbox name; the agent comes from the spec.
+          if [[ $agent == vibe && $a -le $# ]]; then
+            command sbx run --name "$name"
+          else
+            command sbx "$@"
+          fi
           return
+        fi
+        if [[ $agent == vibe && $a -le $# ]]; then
+          argv[a]=~/.config/sbx-kits/vibe/
+          (( n < $# || e )) || set -- run --name "$name" "''${(@)argv[2,-1]}"
         fi
       fi
       case "$1" in
